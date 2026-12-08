@@ -68,6 +68,17 @@ services:
         methods:
           - GET
           - POST
+  - name: orders
+    url: http://orders-api:4005
+    protocol: http
+    routes:
+      - name: orders-api
+        paths:
+          - /api/v1/orders
+        strip_path: false
+        methods:
+          - GET
+          - POST
 # ─────────────────────────────────────────────────────────────
 # Plugins (global)
 # ─────────────────────────────────────────────────────────────

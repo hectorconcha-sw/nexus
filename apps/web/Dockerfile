@@ -1,22 +1,22 @@
 # ─────────────────────────────────────────────────────────────
 # Stage 1: build
 # ─────────────────────────────────────────────────────────────
-# syntax=docker/dockerfile:1.4
 FROM node:22-alpine AS build
 WORKDIR /repo
 
 RUN corepack enable
 
-# Copy workspace manifests
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json tsconfig.json ./
 COPY apps/web/package.json ./apps/web/
 
-# 👇 THE MAGIC: Mount a cache for the pnpm store
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --shamefully-hoist
+    pnpm install --frozen-lockfile --shamefully-hoist --prefer-offline
 
-# Copy source and build
 COPY apps/web ./apps/web
+
+ENV API_URL=http://localhost:8000/api/v1
+ENV NEXT_TELEMETRY_DISABLED=1
+
 RUN pnpm --filter @nexus/web build
 
 # ─────────────────────────────────────────────────────────────
@@ -31,6 +31,7 @@ RUN corepack enable && apk add --no-cache curl tini \
 
 ENV NODE_ENV=production
 ENV PORT=3000
+# (The runtime API_URL is injected safely by docker-compose.yml)
 
 COPY --from=build --chown=app:app /repo /repo
 
