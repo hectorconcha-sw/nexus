@@ -47,6 +47,37 @@ services:
     networks:
       - nexus
 
+  temporal:
+    image: temporalio/auto-setup:1.25.0
+    container_name: nexus-temporal
+    restart: unless-stopped
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: nexus
+      POSTGRES_PWD: nexus_dev_password
+      POSTGRES_SEEDS: postgres
+    ports:
+      - '7233:7233'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - nexus
+
+  temporal-ui:
+    image: temporalio/ui:2.31.0
+    container_name: nexus-temporal-ui
+    restart: unless-stopped
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:3000
+    ports:
+      - '8233:8080'
+    depends_on:
+      - temporal
+    networks:
+      - nexus
   auth:
     build:
       context: .
@@ -127,6 +158,52 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      - nexus
+  orders-api:
+    build:
+      context: .
+      dockerfile: services/orders/Dockerfile
+    container_name: nexus-orders-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://orders_service:orders_dev_password@postgres:5432/nexus_orders
+      PORT: 4005
+      NODE_ENV: production
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: nexus-orders-api
+      TEMPORAL_ADDRESS: temporal:7233
+      INVENTORY_API: http://inventory:4004/api/v1/inventory
+    ports:
+      - '${ORDERS_PORT:-4005}:4005'
+    depends_on:
+      postgres: { condition: service_healthy }
+      temporal: { condition: service_started }
+    networks:
+      - nexus
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:4005/health']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  orders-worker:
+    build:
+      context: .
+      dockerfile: services/orders/Dockerfile
+    container_name: nexus-orders-worker
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://orders_service:orders_dev_password@postgres:5432/nexus_orders
+      NODE_ENV: production
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: nexus-orders-worker
+      TEMPORAL_ADDRESS: temporal:7233
+      INVENTORY_API: http://inventory:4004/api/v1/inventory
+    command: ['node', 'dist/worker.js'] # 👈 OVERRIDE THE CMD
+    depends_on:
+      postgres: { condition: service_healthy }
+      temporal: { condition: service_started }
     networks:
       - nexus
   kong:

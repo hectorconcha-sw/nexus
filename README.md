@@ -1,6 +1,6 @@
 # nexus
 
-Production-grade distributed ecommerce platform · Next.js, NestJS, Kong, PostgreSQL, Redis, OpenTelemetry · Fully self-hostable via Docker Compose
+Production-grade distributed ecommerce platform · Next.js, NestJS, Kong, PostgreSQL, Redis, Temporal, OpenTelemetry · Fully self-hostable via Docker Compose
 
 ## 🖥 Local Development
 
@@ -11,7 +11,7 @@ cp .env.example .env
 docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
 ```
 
-First run builds the application images (~3-5 minutes). Subsequent runs start in seconds.
+First run builds the application images (~5-8 minutes). Subsequent runs start in seconds.
 
 ### Running services
 
@@ -20,10 +20,12 @@ First run builds the application images (~3-5 minutes). Subsequent runs start in
 | **Web Storefront**      | http://localhost:3000 | —                                             |
 | **Kong API Gateway**    | http://localhost:8000 | —                                             |
 | Kong Admin API          | http://localhost:8100 | —                                             |
+| **Temporal UI**         | http://localhost:8233 | —                                             |
 | Auth API (direct)       | http://localhost:4001 | —                                             |
 | Catalog API (direct)    | http://localhost:4002 | —                                             |
 | Cart API (direct)       | http://localhost:4003 | —                                             |
 | Inventory API (direct)  | http://localhost:4004 | —                                             |
+| Orders API (direct)     | http://localhost:4005 | —                                             |
 | Postgres                | `localhost:5432`      | `nexus` / `nexus_dev_password`                |
 | Redis                   | `localhost:6379`      | password: `nexus_dev_password`                |
 | Grafana                 | http://localhost:3030 | `admin` / `admin`                             |
@@ -32,7 +34,7 @@ First run builds the application images (~3-5 minutes). Subsequent runs start in
 | Adminer (Postgres UI)   | http://localhost:8080 | Server: `postgres`, user/pass as above        |
 | RedisInsight (Redis UI) | http://localhost:8001 | Host: `redis`, password: `nexus_dev_password` |
 
-All client traffic goes through Kong on port 8000. Direct service ports (4001-4004) are kept open for debugging.
+All client traffic goes through Kong on port 8000. Direct service ports are kept open for debugging.
 
 To stop the stack:
 
@@ -72,23 +74,30 @@ All endpoints are exposed through Kong on port 8000.
 - `POST /api/v1/inventory/reserve` — Atomically reserve stock for checkout (returns Reservation ID)
 - `POST /api/v1/inventory/reserve/:id/release` — Release a reservation (restores stock)
 
+### Orders & Checkout
+
+- `POST /api/v1/orders/checkout` — Initiates the checkout Temporal Saga (requires `x-user-id` header). Returns a `workflowId`.
+
 ## 🔐 Architecture & Security
 
 - **BFF Authentication**: The Next.js frontend acts as a Backend-for-Frontend. The browser stores Access and Refresh tokens in `httpOnly`, `Secure`, `SameSite=Strict` cookies. Middleware performs silent token refreshes on the server, completely neutralizing XSS token theft.
-- **Microservices**: Each service owns its own database (Postgres for Auth/Catalog/Inventory, Redis for Cart).
-- **Atomic Stock Reservations**: The Inventory Service uses Postgres transactions to prevent race conditions and over-selling during checkout.
+- **Saga Pattern (Temporal)**: The checkout process spans multiple services. We use Temporal to orchestrate a distributed transaction. If payment fails, Temporal automatically executes compensating activities to release the reserved inventory.
+- **Idempotency**: The Orders API uses Temporal Workflow IDs (`order-${orderId}`) to ensure duplicate checkout requests are safely ignored.
+- **Atomic Stock Reservations**: The Inventory Service uses Postgres transactions to prevent race conditions and over-selling.
 - **Observability**: Full OpenTelemetry tracing across Kong, Next.js, and all NestJS services, exported to Tempo, Prometheus, and Loki.
 
-| Service     | Responsibility                           | Status         |
-| ----------- | ---------------------------------------- | -------------- |
-| `web`       | Customer Storefront (Next.js 15)         | ✅ Implemented |
-| `gateway`   | Kong API Gateway, routing, rate limiting | ✅ Implemented |
-| `auth`      | Identity, JWT, Refresh Token rotation    | ✅ Implemented |
-| `catalog`   | Products, Categories                     | ✅ Implemented |
-| `cart`      | Redis-backed shopping cart               | ✅ Implemented |
-| `inventory` | Stock levels, atomic reservations        | ✅ Implemented |
-| `orders`    | Order lifecycle, Temporal Saga           | 🚧 In Progress |
-| `payments`  | Stripe integration                       | 🚧 Planned     |
+| Service         | Responsibility                           | Status         |
+| --------------- | ---------------------------------------- | -------------- |
+| `web`           | Customer Storefront (Next.js 15)         | ✅ Implemented |
+| `gateway`       | Kong API Gateway, routing, rate limiting | ✅ Implemented |
+| `auth`          | Identity, JWT, Refresh Token rotation    | ✅ Implemented |
+| `catalog`       | Products, Categories                     | ✅ Implemented |
+| `cart`          | Redis-backed shopping cart               | ✅ Implemented |
+| `inventory`     | Stock levels, atomic reservations        | ✅ Implemented |
+| `orders`        | Order lifecycle, Temporal Saga           | ✅ Implemented |
+| `payments`      | Stripe integration                       | 🚧 Planned     |
+| `notifications` | Email, in-app messaging                  | 🚧 Planned     |
+| `analytics`     | Event ingestion, reporting               | 🚧 Planned     |
 
 ## 📜 License
 
