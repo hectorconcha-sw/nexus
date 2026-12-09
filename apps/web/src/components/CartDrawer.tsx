@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useCartStore } from '@/lib/useCartStore';
 
 export function CartDrawer() {
-  const { isOpen, closeCart, items, removeItem, getTotal, fetchCart } = useCartStore();
+  const { isOpen, closeCart, items, removeItem, getTotal, fetchCart, checkout, isCheckingOut } =
+    useCartStore();
   const [mounted, setMounted] = useState(false);
 
   // Prevent hydration errors and fetch cart on mount
@@ -114,8 +115,19 @@ export function CartDrawer() {
               <span>Total</span>
               <span>${(getTotal() / 100).toFixed(2)}</span>
             </div>
-            <button className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors">
-              Checkout
+            <button
+              onClick={async () => {
+                const success = await checkout();
+                if (success) {
+                  alert('Checkout successful! Order is being processed.');
+                } else {
+                  alert('Checkout failed. Please try again.');
+                }
+              }}
+              disabled={isCheckingOut}
+              className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50"
+            >
+              {isCheckingOut ? 'Processing Order...' : 'Checkout'}
             </button>
           </div>
         )}

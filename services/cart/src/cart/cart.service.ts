@@ -43,4 +43,9 @@ export class CartService {
     await this.redis.setCart(cartId, JSON.stringify(cart));
     return cart;
   }
+
+  async clearCart(cartId: string): Promise<void> {
+    // Overwrite the Redis key with an empty cart
+    await this.redis.setCart(cartId, JSON.stringify({ id: cartId, items: [] }));
+  }
 }

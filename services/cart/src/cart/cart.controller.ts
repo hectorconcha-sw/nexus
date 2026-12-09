@@ -40,4 +40,9 @@ export class CartController {
   ) {
     return this.cartService.removeItem(this.getCartId(cartId), productId);
   }
+
+  @Delete()
+  clearCart(@Headers('x-cart-id') cartId?: string) {
+    return this.cartService.clearCart(this.getCartId(cartId));
+  }
 }

@@ -28,3 +28,17 @@ export async function GET() {
     return NextResponse.json({ error: 'Failed to fetch cart' }, { status: 500 });
   }
 }
+
+export async function DELETE() {
+  const { cartId } = await getOrCreateCartId();
+
+  try {
+    const res = await fetch(`${config.apiUrl}/cart`, {
+      method: 'DELETE',
+      headers: { 'x-cart-id': cartId },
+    });
+    return new NextResponse(null, { status: res.status });
+  } catch {
+    return NextResponse.json({ error: 'Failed to clear cart' }, { status: 500 });
+  }
+}
