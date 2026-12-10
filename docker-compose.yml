@@ -200,10 +200,31 @@ services:
       OTEL_SERVICE_NAME: nexus-orders-worker
       TEMPORAL_ADDRESS: temporal:7233
       INVENTORY_API: http://inventory:4004/api/v1/inventory
+      PAYMENTS_API: http://payments:4006/api/v1/payments
     command: ['node', 'dist/worker.js'] # 👈 OVERRIDE THE CMD
     depends_on:
       postgres: { condition: service_healthy }
       temporal: { condition: service_started }
+    networks:
+      - nexus
+  payments:
+    build:
+      context: .
+      dockerfile: services/payments/Dockerfile
+    container_name: nexus-payments
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://payments_service:payments_dev_password@postgres:5432/nexus_payments
+      PORT: 4006
+      NODE_ENV: production
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-sk_test_mock}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: nexus-payments
+    ports:
+      - '${PAYMENTS_PORT:-4006}:4006'
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - nexus
   kong:

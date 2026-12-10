@@ -1,0 +1,23 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Transaction {
+  id            String   @id @default(uuid()) @db.Uuid
+  orderId       String   @unique @map("order_id") @db.Uuid
+  amountCents   Int      @map("amount_cents")
+  currency      String   @default("usd") @db.Char(3)
+  status        String   @default("pending") // pending, succeeded, failed
+  stripeId      String?  @unique @map("stripe_id")
+  clientSecret  String?  @map("client_secret")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("transactions")
+}

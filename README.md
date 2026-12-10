@@ -1,6 +1,6 @@
 # nexus
 
-Production-grade distributed ecommerce platform · Next.js, NestJS, Kong, PostgreSQL, Redis, Temporal, OpenTelemetry · Fully self-hostable via Docker Compose
+Production-grade distributed ecommerce platform · Next.js, NestJS, Kong, PostgreSQL, Redis, Temporal, Stripe, OpenTelemetry · Fully self-hostable via Docker Compose
 
 ## 🖥 Local Development
 
@@ -26,6 +26,7 @@ First run builds the application images (~5-8 minutes). Subsequent runs start in
 | Cart API (direct)       | http://localhost:4003 | —                                             |
 | Inventory API (direct)  | http://localhost:4004 | —                                             |
 | Orders API (direct)     | http://localhost:4005 | —                                             |
+| Payments API (direct)   | http://localhost:4006 | —                                             |
 | Postgres                | `localhost:5432`      | `nexus` / `nexus_dev_password`                |
 | Redis                   | `localhost:6379`      | password: `nexus_dev_password`                |
 | Grafana                 | http://localhost:3030 | `admin` / `admin`                             |
@@ -66,6 +67,7 @@ All endpoints are exposed through Kong on port 8000.
 - `GET /api/v1/cart` — Get current cart (requires `x-cart-id` header)
 - `POST /api/v1/cart/items` — Add item to cart
 - `DELETE /api/v1/cart/items/:productId` — Remove item
+- `DELETE /api/v1/cart` — Clear the cart
 
 ### Inventory
 
@@ -78,12 +80,17 @@ All endpoints are exposed through Kong on port 8000.
 
 - `POST /api/v1/orders/checkout` — Initiates the checkout Temporal Saga (requires `x-user-id` header). Returns a `workflowId`.
 
+### Payments
+
+- `POST /api/v1/payments/intent` — Creates a Stripe PaymentIntent (runs in Mock Mode locally if no API key is provided).
+
 ## 🔐 Architecture & Security
 
 - **BFF Authentication**: The Next.js frontend acts as a Backend-for-Frontend. The browser stores Access and Refresh tokens in `httpOnly`, `Secure`, `SameSite=Strict` cookies. Middleware performs silent token refreshes on the server, completely neutralizing XSS token theft.
 - **Saga Pattern (Temporal)**: The checkout process spans multiple services. We use Temporal to orchestrate a distributed transaction. If payment fails, Temporal automatically executes compensating activities to release the reserved inventory.
 - **Idempotency**: The Orders API uses Temporal Workflow IDs (`order-${orderId}`) to ensure duplicate checkout requests are safely ignored.
 - **Atomic Stock Reservations**: The Inventory Service uses Postgres transactions to prevent race conditions and over-selling.
+- **Stripe Integration**: The Payments service generates PaymentIntents. It supports a "Mock Mode" for local development, meaning it runs fully without needing live Stripe API keys.
 - **Observability**: Full OpenTelemetry tracing across Kong, Next.js, and all NestJS services, exported to Tempo, Prometheus, and Loki.
 
 | Service         | Responsibility                           | Status         |
@@ -95,7 +102,7 @@ All endpoints are exposed through Kong on port 8000.
 | `cart`          | Redis-backed shopping cart               | ✅ Implemented |
 | `inventory`     | Stock levels, atomic reservations        | ✅ Implemented |
 | `orders`        | Order lifecycle, Temporal Saga           | ✅ Implemented |
-| `payments`      | Stripe integration                       | 🚧 Planned     |
+| `payments`      | Stripe PaymentIntent integration         | ✅ Implemented |
 | `notifications` | Email, in-app messaging                  | 🚧 Planned     |
 | `analytics`     | Event ingestion, reporting               | 🚧 Planned     |
 

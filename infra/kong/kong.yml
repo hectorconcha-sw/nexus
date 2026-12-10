@@ -79,6 +79,17 @@ services:
         methods:
           - GET
           - POST
+  - name: payments
+    url: http://payments:4006
+    protocol: http
+    routes:
+      - name: payments-api
+        paths:
+          - /api/v1/payments
+        strip_path: false
+        methods:
+          - GET
+          - POST
 # ─────────────────────────────────────────────────────────────
 # Plugins (global)
 # ─────────────────────────────────────────────────────────────
