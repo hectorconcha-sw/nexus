@@ -71,11 +71,31 @@ export class OrdersActivities implements IOrdersActivities {
   }
 
   async processPayment(orderId: string, amountCents: number): Promise<string> {
+    // 1. Idempotency check
     const existing = await this.prisma.payment.findUnique({ where: { orderId } });
     if (existing?.status === 'SUCCEEDED') return existing.id;
 
-    const paymentId = `pay_${Date.now()}`;
+    const paymentsApi = this.config.get<string>('PAYMENTS_API');
 
+    // 2. Call the Payments Service
+    const res = await fetch(`${paymentsApi}/intent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId, amountCents }),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Payment initiation failed: ${res.status} ${await res.text()}`);
+    }
+
+    const data = (await res.json()) as { id: string; status: string };
+
+    // For this local test, we will assume the payment succeeded instantly.
+    // In a real Stripe flow, the workflow would pause here and wait for a webhook Signal.
+
+    const paymentId = data.id;
+
+    // 3. Update the local Orders database
     await this.prisma.payment.upsert({
       where: { orderId },
       create: { orderId, amountCents, status: 'SUCCEEDED', providerRef: paymentId },
